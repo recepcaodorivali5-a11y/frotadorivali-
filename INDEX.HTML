@@ -1,0 +1,1176 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Controle de Frota - Dorivali</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #f1f5f9; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+        .animate-fade-in { animation: fadeIn 0.25s ease-out forwards; }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col">
+
+    <header class="bg-slate-900 text-white shadow-lg sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap justify-between items-center gap-4">
+            <div class="flex items-center gap-3">
+                <div class="bg-blue-600 text-white p-2.5 rounded-xl shadow-md">
+                    <i class="fa-solid fa-truck-pickup text-xl sm:text-2xl"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white flex items-center gap-2">
+                        Controle de Frota <span class="bg-blue-500/30 text-blue-300 text-xs px-2.5 py-0.5 rounded-full border border-blue-400/30 font-medium">Dorivali</span>
+                    </h1>
+                    <p class="text-xs text-slate-400">Gestão Didática, Organização de Veículos e Saídas</p>
+                </div>
+            </div>
+
+            <!-- Header Actions -->
+            <div class="flex items-center gap-2 sm:gap-3 flex-wrap">
+                <button onclick="exportToCSV()" class="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-2 rounded-lg text-xs sm:text-sm font-medium transition shadow-sm">
+                    <i class="fa-solid fa-file-excel"></i> <span class="hidden sm:inline">Exportar</span> (CSV)
+                </button>
+                <button onclick="openAssignModal()" class="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium transition shadow-md">
+                    <i class="fa-solid fa-user-plus"></i> Registrar Retirada
+                </button>
+                <button onclick="openAddCarModal()" class="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium transition shadow-md">
+                    <i class="fa-solid fa-car-plus"></i> Cadastrar Veículo
+                </button>
+                <button onclick="resetToDefaultData()" title="Restaurar dados padrão da frota" class="text-slate-400 hover:text-white p-2 rounded-lg transition text-sm">
+                    <i class="fa-solid fa-rotate-left"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <nav class="bg-white border-b border-slate-200 shadow-sm sticky top-[65px] z-20">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex overflow-x-auto custom-scrollbar gap-2 sm:gap-6 text-sm font-medium">
+            <button onclick="switchTab('frota')" id="tab-btn-frota" class="tab-btn py-3 px-3 border-b-2 border-blue-600 text-blue-600 flex items-center gap-2 whitespace-nowrap transition">
+                <i class="fa-solid fa-car"></i> Frota de Veículos
+            </button>
+            <button onclick="switchTab('manutencao')" id="tab-btn-manutencao" class="tab-btn py-3 px-3 border-b-2 border-transparent text-slate-500 hover:text-slate-700 flex items-center gap-2 whitespace-nowrap transition">
+                <i class="fa-solid fa-wrench"></i> Manutenções
+            </button>
+            <button onclick="switchTab('abastecimento')" id="tab-btn-abastecimento" class="tab-btn py-3 px-3 border-b-2 border-transparent text-slate-500 hover:text-slate-700 flex items-center gap-2 whitespace-nowrap transition">
+                <i class="fa-solid fa-gas-pump"></i> Abastecimentos
+            </button>
+            <button onclick="switchTab('relatorios')" id="tab-btn-relatorios" class="tab-btn py-3 px-3 border-b-2 border-transparent text-slate-500 hover:text-slate-700 flex items-center gap-2 whitespace-nowrap transition">
+                <i class="fa-solid fa-chart-pie"></i> Gráficos & Relatórios
+            </button>
+            <button onclick="switchTab('guia')" id="tab-btn-guia" class="tab-btn py-3 px-3 border-b-2 border-transparent text-slate-500 hover:text-slate-700 flex items-center gap-2 whitespace-nowrap transition">
+                <i class="fa-solid fa-book-open"></i> Guia Didático & Checklist
+            </button>
+        </div>
+    </nav>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-1 w-full space-y-6">
+        
+        <!-- Summary Dashboard (KPIs) -->
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
+            <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Frota</p>
+                    <p id="kpi-total" class="text-2xl font-bold text-slate-900 mt-1">0</p>
+                </div>
+                <div class="bg-slate-100 p-3 rounded-lg text-slate-600">
+                    <i class="fa-solid fa-car text-xl"></i>
+                </div>
+            </div>
+            
+            <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-semibold text-indigo-600 uppercase tracking-wider">Em Uso</p>
+                    <p id="kpi-em-uso" class="text-2xl font-bold text-indigo-700 mt-1">0</p>
+                </div>
+                <div class="bg-indigo-50 p-3 rounded-lg text-indigo-600">
+                    <i class="fa-solid fa-user-check text-xl"></i>
+                </div>
+            </div>
+
+            <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-semibold text-emerald-600 uppercase tracking-wider">Disponíveis</p>
+                    <p id="kpi-disponivel" class="text-2xl font-bold text-emerald-700 mt-1">0</p>
+                </div>
+                <div class="bg-emerald-50 p-3 rounded-lg text-emerald-600">
+                    <i class="fa-solid fa-circle-check text-xl"></i>
+                </div>
+            </div>
+
+            <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-semibold text-amber-600 uppercase tracking-wider">Manutenção</p>
+                    <p id="kpi-manutencao" class="text-2xl font-bold text-amber-700 mt-1">0</p>
+                </div>
+                <div class="bg-amber-50 p-3 rounded-lg text-amber-600">
+                    <i class="fa-solid fa-screwdriver-wrench text-xl"></i>
+                </div>
+            </div>
+
+            <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between col-span-2 sm:col-span-1">
+                <div>
+                    <p class="text-xs font-semibold text-rose-600 uppercase tracking-wider">Alertas / Revisão</p>
+                    <p id="kpi-alertas" class="text-2xl font-bold text-rose-700 mt-1">0</p>
+                </div>
+                <div class="bg-rose-50 p-3 rounded-lg text-rose-600">
+                    <i class="fa-solid fa-triangle-exclamation text-xl"></i>
+                </div>
+            </div>
+        </div>
+
+        <section id="tab-frota" class="tab-content animate-fade-in space-y-4">
+            <!-- Filter Bar & Search -->
+            <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col md:flex-row gap-3 items-center justify-between">
+                <div class="relative w-full md:w-80">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                    <input type="text" id="search-input" oninput="renderFleet()" placeholder="Buscar por placa, modelo, colaborador..." class="w-full pl-9 pr-4 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none">
+                </div>
+
+                <div class="flex items-center gap-3 w-full md:w-auto overflow-x-auto justify-between md:justify-end">
+                    <div class="flex items-center gap-2 text-sm text-slate-600">
+                        <label class="font-medium text-xs text-slate-500">Status:</label>
+                        <select id="filter-status" onchange="renderFleet()" class="border border-slate-300 rounded-lg py-1.5 px-3 text-sm bg-white focus:ring-2 focus:ring-blue-500 outline-none">
+                            <option value="Todos">Todos</option>
+                            <option value="Disponível">Disponível</option>
+                            <option value="Em Uso">Em Uso</option>
+                            <option value="Em Manutenção">Em Manutenção</option>
+                        </select>
+                    </div>
+
+                    <!-- View Switcher -->
+                    <div class="flex bg-slate-100 p-1 rounded-lg border border-slate-200 text-xs">
+                        <button onclick="setViewMode('table')" id="btn-view-table" class="px-3 py-1.5 rounded-md font-medium bg-white text-slate-800 shadow-sm">
+                            <i class="fa-solid fa-table-list mr-1"></i> Tabela
+                        </button>
+                        <button onclick="setViewMode('grid')" id="btn-view-grid" class="px-3 py-1.5 rounded-md font-medium text-slate-600 hover:text-slate-900">
+                            <i class="fa-solid fa-grip mr-1"></i> Cards
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Table Container -->
+            <div id="fleet-table-container" class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="overflow-x-auto custom-scrollbar">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                                <th class="py-3.5 px-4">Veículo</th>
+                                <th class="py-3.5 px-4">Placa / Ano</th>
+                                <th class="py-3.5 px-4">Status Operacional</th>
+                                <th class="py-3.5 px-4">Colaborador Atual (Retirada)</th>
+                                <th class="py-3.5 px-4">Setor</th>
+                                <th class="py-3.5 px-4">KM Atual</th>
+                                <th class="py-3.5 px-4">Revisão KM</th>
+                                <th class="py-3.5 px-4 text-center">Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="fleet-table-body" class="divide-y divide-slate-100 text-sm">
+                            <!-- Inserido dinamicamente via JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Grid Cards Container -->
+            <div id="fleet-grid-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 hidden">
+                <!-- Inserido dinamicamente via JavaScript -->
+            </div>
+        </section>
+
+        <section id="tab-manutencao" class="tab-content animate-fade-in space-y-4 hidden">
+            <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex justify-between items-center">
+                <div>
+                    <h2 class="font-bold text-slate-800 text-base flex items-center gap-2">
+                        <i class="fa-solid fa-wrench text-amber-500"></i> Histórico de Manutenções da Frota
+                    </h2>
+                    <p class="text-xs text-slate-500">Acompanhamento de trocas de óleo, peças, freios e reparos mecânicos.</p>
+                </div>
+                <button onclick="openModal('modal-add-maint')" class="bg-amber-600 hover:bg-amber-700 text-white px-3.5 py-2 rounded-lg text-sm font-medium transition shadow-md flex items-center gap-2">
+                    <i class="fa-solid fa-plus"></i> Registrar Manutenção
+                </button>
+            </div>
+
+            <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="overflow-x-auto custom-scrollbar">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase">
+                                <th class="py-3 px-4">Data</th>
+                                <th class="py-3 px-4">Veículo</th>
+                                <th class="py-3 px-4">Tipo</th>
+                                <th class="py-3 px-4">KM Serviço</th>
+                                <th class="py-3 px-4">Oficina / Prestador</th>
+                                <th class="py-3 px-4">Custo Total</th>
+                                <th class="py-3 px-4">Observações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="maint-table-body" class="divide-y divide-slate-100 text-sm">
+                            <!-- Inserido via JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <section id="tab-abastecimento" class="tab-content animate-fade-in space-y-4 hidden">
+            <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex justify-between items-center">
+                <div>
+                    <h2 class="font-bold text-slate-800 text-base flex items-center gap-2">
+                        <i class="fa-solid fa-gas-pump text-emerald-500"></i> Registros de Abastecimento
+                    </h2>
+                    <p class="text-xs text-slate-500">Controle de consumo de combustível, gastos e eficiência por veículo.</p>
+                </div>
+                <button onclick="openModal('modal-add-fuel')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 rounded-lg text-sm font-medium transition shadow-md flex items-center gap-2">
+                    <i class="fa-solid fa-plus"></i> Registrar Abastecimento
+                </button>
+            </div>
+
+            <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="overflow-x-auto custom-scrollbar">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase">
+                                <th class="py-3 px-4">Data</th>
+                                <th class="py-3 px-4">Veículo</th>
+                                <th class="py-3 px-4">Litros</th>
+                                <th class="py-3 px-4">Valor Total</th>
+                                <th class="py-3 px-4">KM Momento</th>
+                                <th class="py-3 px-4">Posto / Local</th>
+                            </tr>
+                        </thead>
+                        <tbody id="fuel-table-body" class="divide-y divide-slate-100 text-sm">
+                            <!-- Inserido via JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <section id="tab-relatorios" class="tab-content animate-fade-in space-y-6 hidden">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+                    <h3 class="font-bold text-slate-800 text-sm mb-4 flex items-center gap-2">
+                        <i class="fa-solid fa-chart-pie text-blue-500"></i> Distribuição por Status
+                    </h3>
+                    <div class="h-64 flex justify-center items-center">
+                        <canvas id="chart-status"></canvas>
+                    </div>
+                </div>
+
+                <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+                    <h3 class="font-bold text-slate-800 text-sm mb-4 flex items-center gap-2">
+                        <i class="fa-solid fa-gauge text-indigo-500"></i> Quilometragem Atual por Veículo
+                    </h3>
+                    <div class="h-64">
+                        <canvas id="chart-km"></canvas>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="tab-guia" class="tab-content animate-fade-in space-y-6 hidden">
+            <div class="bg-indigo-900 text-white p-6 rounded-2xl shadow-md">
+                <h2 class="text-xl font-bold mb-2 flex items-center gap-2">
+                    <i class="fa-solid fa-graduation-cap text-indigo-300"></i> Guia Didático da Frota - Dorivali
+                </h2>
+                <p class="text-indigo-200 text-sm leading-relaxed">
+                    Instruções para motoristas e gestores manterem a frota em excelente estado de conservação, segurança e eficiência operacional.
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- Checklist Diário -->
+                <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4">
+                    <h3 class="font-bold text-slate-800 text-base flex items-center gap-2 border-b border-slate-100 pb-3">
+                        <i class="fa-solid fa-list-check text-emerald-600"></i> Checklist Diário do Motorista (Antes de Sair)
+                    </h3>
+                    
+                    <div class="space-y-2.5 text-sm">
+                        <label class="flex items-center gap-3 p-2.5 bg-slate-50 rounded-lg hover:bg-slate-100 cursor-pointer transition">
+                            <input type="checkbox" class="w-4 h-4 text-blue-600 rounded">
+                            <span><strong>Pneus e Estepes:</strong> Verificar calibragem e estado de desgaste visual.</span>
+                        </label>
+                        <label class="flex items-center gap-3 p-2.5 bg-slate-50 rounded-lg hover:bg-slate-100 cursor-pointer transition">
+                            <input type="checkbox" class="w-4 h-4 text-blue-600 rounded">
+                            <span><strong>Fluidos:</strong> Nível do óleo do motor e água do radiador (com motor frio).</span>
+                        </label>
+                        <label class="flex items-center gap-3 p-2.5 bg-slate-50 rounded-lg hover:bg-slate-100 cursor-pointer transition">
+                            <input type="checkbox" class="w-4 h-4 text-blue-600 rounded">
+                            <span><strong>Luzes e Sinalização:</strong> Faróis, lanternas, setas e luzes de freio.</span>
+                        </label>
+                        <label class="flex items-center gap-3 p-2.5 bg-slate-50 rounded-lg hover:bg-slate-100 cursor-pointer transition">
+                            <input type="checkbox" class="w-4 h-4 text-blue-600 rounded">
+                            <span><strong>Documentação:</strong> CRLV do veículo e CNH do condutor válida.</span>
+                        </label>
+                        <label class="flex items-center gap-3 p-2.5 bg-slate-50 rounded-lg hover:bg-slate-100 cursor-pointer transition">
+                            <input type="checkbox" class="w-4 h-4 text-blue-600 rounded">
+                            <span><strong>Segurança:</strong> Triângulo, macaco, chave de roda e cinto de segurança.</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Boas Práticas e Economia -->
+                <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4">
+                    <h3 class="font-bold text-slate-800 text-base flex items-center gap-2 border-b border-slate-100 pb-3">
+                        <i class="fa-solid fa-lightbulb text-amber-500"></i> Dicas de Economia e Direção Defensiva
+                    </h3>
+                    
+                    <ul class="space-y-3 text-sm text-slate-700">
+                        <li class="flex items-start gap-3">
+                            <i class="fa-solid fa-check text-emerald-500 mt-1"></i>
+                            <div><strong>Troca de Marchas Suave:</strong> Evite esticar excessivamente as marchas para economizar até 15% de combustível.</div>
+                        </li>
+                        <li class="flex items-start gap-3">
+                            <i class="fa-solid fa-check text-emerald-500 mt-1"></i>
+                            <div><strong>Ar Condicionado:</strong> Utilize com moderação em vias urbanas. Em rodovias, vidros fechados melhoram a aerodinâmica.</div>
+                        </li>
+                        <li class="flex items-start gap-3">
+                            <i class="fa-solid fa-check text-emerald-500 mt-1"></i>
+                            <div><strong>Avisos de Manutenção:</strong> Notifique a gestão imediatamente ao perceber ruídos estranhos ou alertas no painel.</div>
+                        </li>
+                        <li class="flex items-start gap-3">
+                            <i class="fa-solid fa-check text-emerald-500 mt-1"></i>
+                            <div><strong>Devolução Limpa:</strong> Retorne o veículo abastecido e limpo para o próximo colega de trabalho.</div>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- MODAL 1: Cadastrar / Editar Veículo -->
+    <div id="modal-add-car" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden border border-slate-100 animate-fade-in max-h-[90vh] flex flex-col">
+            <div class="bg-slate-900 text-white px-6 py-4 flex justify-between items-center">
+                <h3 id="modal-car-title" class="font-bold text-base flex items-center gap-2">
+                    <i class="fa-solid fa-car"></i> Cadastrar Veículo na Frota
+                </h3>
+                <button onclick="closeModal('modal-add-car')" class="text-slate-400 hover:text-white transition">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            
+            <form id="form-car" onsubmit="handleSaveCar(event)" class="p-6 overflow-y-auto space-y-4 flex-1">
+                <input type="hidden" id="car-id">
+                
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Placa *</label>
+                        <input type="text" id="car-placa" required placeholder="ABC-1234" class="w-full border border-slate-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-blue-500 font-mono uppercase">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Modelo *</label>
+                        <input type="text" id="car-modelo" required placeholder="Ex: Gol 1.0 Flex" class="w-full border border-slate-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-blue-500">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Marca / Fabricante *</label>
+                        <input type="text" id="car-marca" required placeholder="Ex: Volkswagen" class="w-full border border-slate-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Ano do Modelo *</label>
+                        <input type="number" id="car-ano" required min="1990" max="2035" placeholder="2023" class="w-full border border-slate-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-blue-500">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Tipo de Combustível *</label>
+                        <select id="car-combustivel" class="w-full border border-slate-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-blue-500 bg-white">
+                            <option value="Flex (Gas/Alc)">Flex (Gas/Alc)</option>
+                            <option value="Gasolina">Gasolina</option>
+                            <option value="Etanol">Etanol</option>
+                            <option value="Diesel">Diesel</option>
+                            <option value="Elétrico">Elétrico</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Status Inicial</label>
+                        <select id="car-status" class="w-full border border-slate-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-blue-500 bg-white">
+                            <option value="Disponível">Disponível</option>
+                            <option value="Em Uso">Em Uso</option>
+                            <option value="Em Manutenção">Em Manutenção</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">KM Atual *</label>
+                        <input type="number" id="car-km" required min="0" placeholder="45000" class="w-full border border-slate-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-blue-500 font-mono">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Próxima Revisão (KM) *</label>
+                        <input type="number" id="car-proxima-revisao" required min="0" placeholder="50000" class="w-full border border-slate-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-blue-500 font-mono">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Vencimento IPVA</label>
+                        <input type="date" id="car-ipva-data" class="w-full border border-slate-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-blue-500">
+                    </div>
+                </div>
+
+                <div class="pt-4 flex justify-end gap-3 border-t border-slate-100">
+                    <button type="button" onclick="closeModal('modal-add-car')" class="px-4 py-2 border border-slate-300 text-slate-700 rounded-lg text-sm font-medium hover:bg-slate-50">
+                        Cancelar
+                    </button>
+                    <button type="submit" class="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium transition shadow-md">
+                        Salvar Veículo
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL 2: Registrar Retirada (Funcionário) -->
+    <div id="modal-assign-employee" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-100 animate-fade-in">
+            <div class="bg-indigo-700 text-white px-6 py-4 flex justify-between items-center">
+                <h3 class="font-bold text-base flex items-center gap-2">
+                    <i class="fa-solid fa-user-check"></i> Registrar Retirada (Funcionário)
+                </h3>
+                <button onclick="closeModal('modal-assign-employee')" class="text-indigo-200 hover:text-white transition">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            
+            <form id="form-assign" onsubmit="handleAssignUser(event)" class="p-6 space-y-4">
+                <div class="bg-indigo-50 border border-indigo-100 p-3.5 rounded-xl text-xs text-indigo-900 flex items-start gap-2.5">
+                    <i class="fa-solid fa-circle-info text-indigo-600 mt-0.5 text-sm"></i>
+                    <span>Selecione o veículo da frota Dorivali e preencha os dados do funcionário que está retirando o carro.</span>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Selecione o Veículo *</label>
+                    <select id="assign-car-select" required class="w-full border border-slate-300 rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-indigo-500 bg-white">
+                        <!-- Preenchido dinamicamente -->
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Nome Completo do Funcionário *</label>
+                    <input type="text" id="assign-nome" required placeholder="Ex: Roberto Dorivali" class="w-full border border-slate-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-indigo-500">
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">CPF do Funcionário</label>
+                        <input type="text" id="assign-cpf" placeholder="000.000.000-00" maxlength="14" oninput="this.value = maskCPF(this.value)" class="w-full border border-slate-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-indigo-500 font-mono">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Setor / Cargo</label>
+                        <input type="text" id="assign-setor" placeholder="Ex: Vendas / Campo" class="w-full border border-slate-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                </div>
+
+                <div class="pt-4 flex justify-end gap-3 border-t border-slate-100">
+                    <button type="button" onclick="closeModal('modal-assign-employee')" class="px-4 py-2 border border-slate-300 text-slate-700 rounded-lg text-sm font-medium hover:bg-slate-50">
+                        Cancelar
+                    </button>
+                    <button type="submit" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-medium transition shadow-md">
+                        Confirmar Retirada
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL 3: Registrar Manutenção -->
+    <div id="modal-add-maint" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-100 animate-fade-in">
+            <div class="bg-amber-600 text-white px-6 py-4 flex justify-between items-center">
+                <h3 class="font-bold text-base flex items-center gap-2">
+                    <i class="fa-solid fa-wrench"></i> Registrar Manutenção
+                </h3>
+                <button onclick="closeModal('modal-add-maint')" class="text-amber-200 hover:text-white transition">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            
+            <form id="form-maint" onsubmit="handleSaveMaint(event)" class="p-6 space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Veículo *</label>
+                    <select id="maint-car-select" required class="w-full border border-slate-300 rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-amber-500 bg-white">
+                        <!-- Preenchido dinamicamente -->
+                    </select>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Data *</label>
+                        <input type="date" id="maint-data" required class="w-full border border-slate-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-amber-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Tipo de Serviço *</label>
+                        <select id="maint-tipo" class="w-full border border-slate-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-amber-500 bg-white">
+                            <option value="Troca de Óleo e Filtros">Troca de Óleo e Filtros</option>
+                            <option value="Revisão Preventiva">Revisão Preventiva</option>
+                            <option value="Freios e Suspensão">Freios e Suspensão</option>
+                            <option value="Troca de Pneus">Troca de Pneus</option>
+                            <option value="Reparo Corretivo">Reparo Corretivo</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">KM no Serviço *</label>
+                        <input type="number" id="maint-km" required min="0" placeholder="45000" class="w-full border border-slate-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-amber-500 font-mono">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Custo Total (R$) *</label>
+                        <input type="number" step="0.01" id="maint-custo" required min="0" placeholder="350.00" class="w-full border border-slate-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-amber-500 font-mono">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Oficina / Prestador</label>
+                    <input type="text" id="maint-oficina" placeholder="Ex: Auto Mecânica Central" class="w-full border border-slate-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-amber-500">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Observações / Peças Trocadas</label>
+                    <textarea id="maint-obs" rows="2" placeholder="Detalhes do serviço..." class="w-full border border-slate-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-amber-500"></textarea>
+                </div>
+
+                <div class="pt-4 flex justify-end gap-3 border-t border-slate-100">
+                    <button type="button" onclick="closeModal('modal-add-maint')" class="px-4 py-2 border border-slate-300 text-slate-700 rounded-lg text-sm font-medium hover:bg-slate-50">
+                        Cancelar
+                    </button>
+                    <button type="submit" class="px-5 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-sm font-medium transition shadow-md">
+                        Salvar Manutenção
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL 4: Registrar Abastecimento -->
+    <div id="modal-add-fuel" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-100 animate-fade-in">
+            <div class="bg-emerald-600 text-white px-6 py-4 flex justify-between items-center">
+                <h3 class="font-bold text-base flex items-center gap-2">
+                    <i class="fa-solid fa-gas-pump"></i> Registrar Abastecimento
+                </h3>
+                <button onclick="closeModal('modal-add-fuel')" class="text-emerald-200 hover:text-white transition">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            
+            <form id="form-fuel" onsubmit="handleSaveFuel(event)" class="p-6 space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Veículo *</label>
+                    <select id="fuel-car-select" required class="w-full border border-slate-300 rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-emerald-500 bg-white">
+                        <!-- Preenchido dinamicamente -->
+                    </select>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Data *</label>
+                        <input type="date" id="fuel-data" required class="w-full border border-slate-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">KM no Momento *</label>
+                        <input type="number" id="fuel-km" required min="0" placeholder="45200" class="w-full border border-slate-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-emerald-500 font-mono">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Litros *</label>
+                        <input type="number" step="0.01" id="fuel-litros" required min="0" placeholder="40.5" class="w-full border border-slate-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-emerald-500 font-mono">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Valor Total (R$) *</label>
+                        <input type="number" step="0.01" id="fuel-valor" required min="0" placeholder="220.00" class="w-full border border-slate-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-emerald-500 font-mono">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Posto / Local</label>
+                    <input type="text" id="fuel-posto" placeholder="Ex: Auto Posto Dorivali" class="w-full border border-slate-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-emerald-500">
+                </div>
+
+                <div class="pt-4 flex justify-end gap-3 border-t border-slate-100">
+                    <button type="button" onclick="closeModal('modal-add-fuel')" class="px-4 py-2 border border-slate-300 text-slate-700 rounded-lg text-sm font-medium hover:bg-slate-50">
+                        Cancelar
+                    </button>
+                    <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-medium transition shadow-md">
+                        Salvar Abastecimento
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // Default Dataset
+        const defaultVehicles = [
+            { id: '1', placa: 'ABC-1234', modelo: 'Fiat Strada Working', marca: 'Fiat', ano: 2022, combustivel: 'Flex (Gas/Alc)', status: 'Em Uso', km: 38400, proximaRevisao: 40000, ipvaData: '2026-05-10', colaborador: 'Carlos Silva', cpf: '123.456.789-00', setor: 'Operações' },
+            { id: '2', placa: 'XYZ-9876', modelo: 'Volkswagen Saveiro', marca: 'Volkswagen', ano: 2021, combustivel: 'Flex (Gas/Alc)', status: 'Disponível', km: 51200, proximaRevisao: 50000, ipvaData: '2026-03-15', colaborador: '', cpf: '', setor: '' },
+            { id: '3', placa: 'DEF-5678', modelo: 'Renault Kangoo Express', marca: 'Renault', ano: 2023, combustivel: 'Gasolina', status: 'Em Manutenção', km: 24500, proximaRevisao: 30000, ipvaData: '2026-07-20', colaborador: '', cpf: '', setor: '' },
+            { id: '4', placa: 'GHI-3456', modelo: 'Chevrolet Montana', marca: 'Chevrolet', ano: 2024, combustivel: 'Flex (Gas/Alc)', status: 'Disponível', km: 12100, proximaRevisao: 20000, ipvaData: '2026-09-10', colaborador: '', cpf: '', setor: '' },
+            { id: '5', placa: 'JKL-7890', modelo: 'Toyota Hilux CD', marca: 'Toyota', ano: 2023, combustivel: 'Diesel', status: 'Disponível', km: 45000, proximaRevisao: 50000, ipvaData: '2026-04-12', colaborador: '', cpf: '', setor: '' }
+        ];
+
+        const defaultMaintenances = [
+            { id: 'm1', veiculoId: '3', data: '2026-06-10', tipo: 'Freios e Suspensão', kmServico: 24000, oficina: 'Oficina Mecânica Express', custo: 680.00, obs: 'Troca de pastilhas de freio dianteiras.' },
+            { id: 'm2', veiculoId: '1', data: '2026-05-02', tipo: 'Troca de Óleo e Filtros', kmServico: 35000, oficina: 'Lubrificantes Dorivali', custo: 240.00, obs: 'Troca de óleo 5W30 e filtro de ar.' }
+        ];
+
+        const defaultFuels = [
+            { id: 'f1', veiculoId: '1', data: '2026-06-01', litros: 45.0, valorTotal: 265.00, kmMomento: 38000, posto: 'Auto Posto Planalto' },
+            { id: 'f2', veiculoId: '2', data: '2026-05-28', litros: 50.0, valorTotal: 295.50, kmMomento: 50800, posto: 'Posto Shell Rodovia' }
+        ];
+
+        // State variables
+        let vehicles = [];
+        let maintenances = [];
+        let fuels = [];
+        let currentViewMode = 'table';
+        let chartsInstance = { status: null, km: null };
+
+        // Initialization
+        document.addEventListener('DOMContentLoaded', () => {
+            loadData();
+            initCharts();
+            renderAll();
+            
+            // Set default date values for date inputs today
+            const todayStr = new Date().toISOString().split('T')[0];
+            ['maint-data', 'fuel-data'].forEach(id => {
+                const el = document.getElementById(id);
+                if(el && !el.value) el.value = todayStr;
+            });
+        });
+
+        function loadData() {
+            const savedVehicles = localStorage.getItem('dorivali_vehicles');
+            const savedMaint = localStorage.getItem('dorivali_maintenances');
+            const savedFuels = localStorage.getItem('dorivali_fuels');
+
+            vehicles = savedVehicles ? JSON.parse(savedVehicles) : [...defaultVehicles];
+            maintenances = savedMaint ? JSON.parse(savedMaint) : [...defaultMaintenances];
+            fuels = savedFuels ? JSON.parse(savedFuels) : [...defaultFuels];
+        }
+
+        function saveData() {
+            localStorage.setItem('dorivali_vehicles', JSON.stringify(vehicles));
+            localStorage.setItem('dorivali_maintenances', JSON.stringify(maintenances));
+            localStorage.setItem('dorivali_fuels', JSON.stringify(fuels));
+            renderAll();
+        }
+
+        function resetToDefaultData() {
+            if(confirm('Deseja realmente restaurar os dados padrão da frota Dorivali? Todas as alterações manuais serão perdidas.')) {
+                localStorage.removeItem('dorivali_vehicles');
+                localStorage.removeItem('dorivali_maintenances');
+                localStorage.removeItem('dorivali_fuels');
+                loadData();
+                initCharts();
+                renderAll();
+            }
+        }
+
+        function renderAll() {
+            updateKPIs();
+            renderFleet();
+            renderMaintenanceTable();
+            renderFuelTable();
+            updateSelectDropdowns();
+            updateCharts();
+        }
+
+        // Tab Switching
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.querySelectorAll('.tab-btn').forEach(el => {
+                el.classList.remove('border-blue-600', 'text-blue-600');
+                el.classList.add('border-transparent', 'text-slate-500');
+            });
+
+            document.getElementById(`tab-${tabId}`).classList.remove('hidden');
+            const activeBtn = document.getElementById(`tab-btn-${tabId}`);
+            activeBtn.classList.remove('border-transparent', 'text-slate-500');
+            activeBtn.classList.add('border-blue-600', 'text-blue-600');
+            
+            if(tabId === 'relatorios') {
+                updateCharts();
+            }
+        }
+
+        // View Mode Switcher
+        function setViewMode(mode) {
+            currentViewMode = mode;
+            const tableContainer = document.getElementById('fleet-table-container');
+            const gridContainer = document.getElementById('fleet-grid-container');
+            const btnTable = document.getElementById('btn-view-table');
+            const btnGrid = document.getElementById('btn-view-grid');
+
+            if(mode === 'table') {
+                tableContainer.classList.remove('hidden');
+                gridContainer.classList.add('hidden');
+                btnTable.className = "px-3 py-1.5 rounded-md font-medium bg-white text-slate-800 shadow-sm";
+                btnGrid.className = "px-3 py-1.5 rounded-md font-medium text-slate-600 hover:text-slate-900";
+            } else {
+                tableContainer.classList.add('hidden');
+                gridContainer.classList.remove('hidden');
+                btnGrid.className = "px-3 py-1.5 rounded-md font-medium bg-white text-slate-800 shadow-sm";
+                btnTable.className = "px-3 py-1.5 rounded-md font-medium text-slate-600 hover:text-slate-900";
+            }
+            renderFleet();
+        }
+
+        // KPIs calculation
+        function updateKPIs() {
+            const total = vehicles.length;
+            const emUso = vehicles.filter(v => v.status === 'Em Uso').length;
+            const disponivel = vehicles.filter(v => v.status === 'Disponível').length;
+            const manutencao = vehicles.filter(v => v.status === 'Em Manutenção').length;
+            const alertas = vehicles.filter(v => v.km >= v.proximaRevisao).length;
+
+            document.getElementById('kpi-total').innerText = total;
+            document.getElementById('kpi-em-uso').innerText = emUso;
+            document.getElementById('kpi-disponivel').innerText = disponivel;
+            document.getElementById('kpi-manutencao').innerText = manutencao;
+            document.getElementById('kpi-alertas').innerText = alertas;
+        }
+
+        // Render Fleet Table & Grid
+        function renderFleet() {
+            const searchTerm = document.getElementById('search-input').value.toLowerCase();
+            const statusFilter = document.getElementById('filter-status').value;
+
+            const filtered = vehicles.filter(v => {
+                const matchSearch = v.placa.toLowerCase().includes(searchTerm) ||
+                                    v.modelo.toLowerCase().includes(searchTerm) ||
+                                    v.marca.toLowerCase().includes(searchTerm) ||
+                                    (v.colaborador && v.colaborador.toLowerCase().includes(searchTerm));
+                const matchStatus = statusFilter === 'Todos' || v.status === statusFilter;
+                return matchSearch && matchStatus;
+            });
+
+            const tbody = document.getElementById('fleet-table-body');
+            const gridContainer = document.getElementById('fleet-grid-container');
+
+            tbody.innerHTML = '';
+            gridContainer.innerHTML = '';
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="8" class="text-center py-6 text-slate-400">Nenhum veículo encontrado.</td></tr>`;
+                gridContainer.innerHTML = `<div class="col-span-full text-center py-8 text-slate-400">Nenhum veículo encontrado.</div>`;
+                return;
+            }
+
+            filtered.forEach(v => {
+                const isOverdue = v.km >= v.proximaRevisao;
+                
+                // Status badge styling
+                let statusBadge = '';
+                if(v.status === 'Disponível') statusBadge = '<span class="bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-1 rounded-full text-xs font-semibold inline-flex items-center gap-1.5"><i class="fa-solid fa-circle text-[6px]"></i> Disponível</span>';
+                else if(v.status === 'Em Uso') statusBadge = '<span class="bg-indigo-50 text-indigo-700 border border-indigo-200 px-2.5 py-1 rounded-full text-xs font-semibold inline-flex items-center gap-1.5"><i class="fa-solid fa-circle text-[6px]"></i> Em Uso</span>';
+                else statusBadge = '<span class="bg-amber-50 text-amber-700 border border-amber-200 px-2.5 py-1 rounded-full text-xs font-semibold inline-flex items-center gap-1.5"><i class="fa-solid fa-circle text-[6px]"></i> Manutenção</span>';
+
+                // Table Row
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-50 transition border-b border-slate-100";
+                tr.innerHTML = `
+                    <td class="py-3 px-4 font-medium text-slate-900">
+                        <div class="flex items-center gap-2">
+                            <i class="fa-solid fa-car text-slate-400"></i>
+                            <div>
+                                <div class="font-bold">${v.modelo}</div>
+                                <div class="text-xs text-slate-400">${v.marca} • ${v.combustivel}</div>
+                            </div>
+                        </div>
+                    </td>
+                    <td class="py-3 px-4 font-mono text-xs font-semibold text-slate-700">
+                        <div>${v.placa}</div>
+                        <div class="text-slate-400 font-normal">Ano ${v.ano}</div>
+                    </td>
+                    <td class="py-3 px-4">${statusBadge}</td>
+                    <td class="py-3 px-4 text-xs">
+                        ${v.colaborador ? `<span class="font-semibold text-slate-800">${v.colaborador}</span>` : '<span class="text-slate-400 italic">Nenhum</span>'}
+                    </td>
+                    <td class="py-3 px-4 text-xs text-slate-600">${v.setor || '-'}</td>
+                    <td class="py-3 px-4 font-mono text-xs font-bold text-slate-800">${v.km.toLocaleString()} km</td>
+                    <td class="py-3 px-4 font-mono text-xs">
+                        <span class="${isOverdue ? 'text-rose-600 font-bold bg-rose-50 px-2 py-0.5 rounded border border-rose-200' : 'text-slate-600'}">
+                            ${v.proximaRevisao.toLocaleString()} km ${isOverdue ? '<i class="fa-solid fa-triangle-exclamation"></i>' : ''}
+                        </span>
+                    </td>
+                    <td class="py-3 px-4 text-center">
+                        <div class="flex items-center justify-center gap-1.5">
+                            ${v.status === 'Em Uso' ? `<button onclick="returnCar('${v.id}')" title="Devolver Veículo" class="p-1.5 bg-emerald-50 text-emerald-600 rounded-md hover:bg-emerald-100 transition"><i class="fa-solid fa-rotate-left"></i></button>` : ''}
+                            <button onclick="editCar('${v.id}')" title="Editar Veículo" class="p-1.5 bg-slate-100 text-slate-600 rounded-md hover:bg-slate-200 transition"><i class="fa-solid fa-pen"></i></button>
+                            <button onclick="deleteCar('${v.id}')" title="Excluir" class="p-1.5 bg-rose-50 text-rose-600 rounded-md hover:bg-rose-100 transition"><i class="fa-solid fa-trash"></i></button>
+                        </div>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+
+                // Grid Card
+                const card = document.createElement('div');
+                card.className = "bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between space-y-4";
+                card.innerHTML = `
+                    <div>
+                        <div class="flex justify-between items-start gap-2 mb-2">
+                            <div>
+                                <h4 class="font-bold text-slate-900">${v.modelo}</h4>
+                                <span class="text-xs font-mono font-semibold text-slate-500">${v.placa} • ${v.ano}</span>
+                            </div>
+                            <div>${statusBadge}</div>
+                        </div>
+                        <div class="space-y-1.5 text-xs text-slate-600 mt-3 pt-3 border-t border-slate-100">
+                            <div class="flex justify-between"><span>Condutor Atual:</span> <strong class="text-slate-800">${v.colaborador || 'Nenhum'}</strong></div>
+                            <div class="flex justify-between"><span>Setor:</span> <span>${v.setor || '-'}</span></div>
+                            <div class="flex justify-between"><span>Quilometragem:</span> <strong class="font-mono">${v.km.toLocaleString()} km</strong></div>
+                            <div class="flex justify-between"><span>Próxima Revisão:</span> <strong class="font-mono ${isOverdue ? 'text-rose-600 font-bold' : ''}">${v.proximaRevisao.toLocaleString()} km</strong></div>
+                        </div>
+                    </div>
+                    <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                        ${v.status === 'Em Uso' ? `<button onclick="returnCar('${v.id}')" class="px-2.5 py-1.5 bg-emerald-50 text-emerald-700 text-xs font-medium rounded-md hover:bg-emerald-100 transition flex items-center gap-1"><i class="fa-solid fa-rotate-left"></i> Devolver</button>` : ''}
+                        <button onclick="editCar('${v.id}')" class="px-2.5 py-1.5 bg-slate-100 text-slate-700 text-xs font-medium rounded-md hover:bg-slate-200 transition"><i class="fa-solid fa-pen"></i> Editar</button>
+                        <button onclick="deleteCar('${v.id}')" class="px-2.5 py-1.5 bg-rose-50 text-rose-700 text-xs font-medium rounded-md hover:bg-rose-100 transition"><i class="fa-solid fa-trash"></i></button>
+                    </div>
+                `;
+                gridContainer.appendChild(card);
+            });
+        }
+
+        // Render Maintenance Table
+        function renderMaintenanceTable() {
+            const tbody = document.getElementById('maint-table-body');
+            tbody.innerHTML = '';
+
+            if(maintenances.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="7" class="text-center py-6 text-slate-400">Nenhum registro de manutenção.</td></tr>`;
+                return;
+            }
+
+            maintenances.forEach(m => {
+                const car = vehicles.find(v => v.id === m.veiculoId);
+                const carInfo = car ? `${car.modelo} (${car.placa})` : 'Veículo Removido';
+                
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-50 transition border-b border-slate-100";
+                tr.innerHTML = `
+                    <td class="py-3 px-4 text-xs text-slate-600">${m.data}</td>
+                    <td class="py-3 px-4 font-medium text-slate-900">${carInfo}</td>
+                    <td class="py-3 px-4"><span class="bg-amber-50 text-amber-800 text-xs font-semibold px-2.5 py-0.5 rounded border border-amber-200">${m.tipo}</span></td>
+                    <td class="py-3 px-4 font-mono text-xs">${Number(m.kmServico).toLocaleString()} km</td>
+                    <td class="py-3 px-4 text-xs text-slate-700">${m.oficina || '-'}</td>
+                    <td class="py-3 px-4 font-mono text-xs font-bold text-slate-900">R$ ${Number(m.custo).toFixed(2)}</td>
+                    <td class="py-3 px-4 text-xs text-slate-500">${m.obs || '-'}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // Render Fuel Table
+        function renderFuelTable() {
+            const tbody = document.getElementById('fuel-table-body');
+            tbody.innerHTML = '';
+
+            if(fuels.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="text-center py-6 text-slate-400">Nenhum registro de abastecimento.</td></tr>`;
+                return;
+            }
+
+            fuels.forEach(f => {
+                const car = vehicles.find(v => v.id === f.veiculoId);
+                const carInfo = car ? `${car.modelo} (${car.placa})` : 'Veículo Removido';
+
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-50 transition border-b border-slate-100";
+                tr.innerHTML = `
+                    <td class="py-3 px-4 text-xs text-slate-600">${f.data}</td>
+                    <td class="py-3 px-4 font-medium text-slate-900">${carInfo}</td>
+                    <td class="py-3 px-4 font-mono text-xs">${Number(f.litros).toFixed(1)} L</td>
+                    <td class="py-3 px-4 font-mono text-xs font-bold text-slate-900">R$ ${Number(f.valorTotal).toFixed(2)}</td>
+                    <td class="py-3 px-4 font-mono text-xs">${Number(f.kmMomento).toLocaleString()} km</td>
+                    <td class="py-3 px-4 text-xs text-slate-700">${f.posto || '-'}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // Modal Controls
+        function openModal(id) {
+            document.getElementById(id).classList.remove('hidden');
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).classList.add('hidden');
+        }
+
+        function openAddCarModal() {
+            document.getElementById('modal-car-title').innerHTML = '<i class="fa-solid fa-car"></i> Cadastrar Veículo na Frota';
+            document.getElementById('form-car').reset();
+            document.getElementById('car-id').value = '';
+            openModal('modal-add-car');
+        }
+
+        function openAssignModal() {
+            updateSelectDropdowns();
+            document.getElementById('form-assign').reset();
+            openModal('modal-assign-employee');
+        }
+
+        function updateSelectDropdowns() {
+            const assignSelect = document.getElementById('assign-car-select');
+            const maintSelect = document.getElementById('maint-car-select');
+            const fuelSelect = document.getElementById('fuel-car-select');
+
+            const availableForAssignment = vehicles.filter(v => v.status === 'Disponível');
+            
+            assignSelect.innerHTML = availableForAssignment.length > 0 
+                ? availableForAssignment.map(v => `<option value="${v.id}">${v.modelo} - Placa: ${v.placa}</option>`).join('')
+                : '<option value="">Nenhum veículo disponível para retirada</option>';
+
+            const allVehiclesOptions = vehicles.map(v => `<option value="${v.id}">${v.modelo} - Placa: ${v.placa}</option>`).join('');
+            if(maintSelect) maintSelect.innerHTML = allVehiclesOptions;
+            if(fuelSelect) fuelSelect.innerHTML = allVehiclesOptions;
+        }
+
+        // CRUD Car Actions
+        function handleSaveCar(event) {
+            event.preventDefault();
+            const id = document.getElementById('car-id').value;
+            const placa = document.getElementById('car-placa').value.toUpperCase();
+            const modelo = document.getElementById('car-modelo').value;
+            const marca = document.getElementById('car-marca').value;
+            const ano = Number(document.getElementById('car-ano').value);
+            const combustivel = document.getElementById('car-combustivel').value;
+            const status = document.getElementById('car-status').value;
+            const km = Number(document.getElementById('car-km').value);
+            const proximaRevisao = Number(document.getElementById('car-proxima-revisao').value);
+            const ipvaData = document.getElementById('car-ipva-data').value;
+
+            if(id) {
+                // Edit
+                const index = vehicles.findIndex(v => v.id === id);
+                if(index !== -1) {
+                    vehicles[index] = { ...vehicles[index], placa, modelo, marca, ano, combustivel, status, km, proximaRevisao, ipvaData };
+                }
+            } else {
+                // Create
+                const newCar = {
+                    id: Date.now().toString(),
+                    placa, modelo, marca, ano, combustivel, status, km, proximaRevisao, ipvaData,
+                    colaborador: status === 'Em Uso' ? 'Gestor Frota' : '',
+                    cpf: '',
+                    setor: status === 'Em Uso' ? 'Administrativo' : ''
+                };
+                vehicles.push(newCar);
+            }
+
+            saveData();
+            closeModal('modal-add-car');
+        }
+
+        function editCar(id) {
+            const v = vehicles.find(item => item.id === id);
+            if(!v) return;
+
+            document.getElementById('modal-car-title').innerHTML = '<i class="fa-solid fa-pen"></i> Editar Veículo';
+            document.getElementById('car-id').value = v.id;
+            document.getElementById('car-placa').value = v.placa;
+            document.getElementById('car-modelo').value = v.modelo;
+            document.getElementById('car-marca').value = v.marca;
+            document.getElementById('car-ano').value = v.ano;
+            document.getElementById('car-combustivel').value = v.combustivel;
+            document.getElementById('car-status').value = v.status;
+            document.getElementById('car-km').value = v.km;
+            document.getElementById('car-proxima-revisao').value = v.proximaRevisao;
+            document.getElementById('car-ipva-data').value = v.ipvaData || '';
+
+            openModal('modal-add-car');
+        }
+
+        function deleteCar(id) {
+            if(confirm('Tem certeza que deseja excluir este veículo da frota Dorivali?')) {
+                vehicles = vehicles.filter(v => v.id !== id);
+                maintenances = maintenances.filter(m => m.veiculoId !== id);
+                fuels = fuels.filter(f => f.veiculoId !== id);
+                saveData();
+            }
+        }
+
+        // Assignment & Return
+        function handleAssignUser(event) {
+            event.preventDefault();
+            const carId = document.getElementById('assign-car-select').value;
+            const nome = document.getElementById('assign-nome').value;
+            const cpf = document.getElementById('assign-cpf').value;
+            const setor = document.getElementById('assign-setor').value;
+
+            const index = vehicles.findIndex(v => v.id === carId);
+            if(index !== -1) {
+                vehicles[index].status = 'Em Uso';
+                vehicles[index].colaborador = nome;
+                vehicles[index].cpf = cpf;
+                vehicles[index].setor = setor;
+                saveData();
+                closeModal('modal-assign-employee');
+            }
+        }
+
+        function returnCar(carId) {
+            const index = vehicles.findIndex(v => v.id === carId);
+            if(index !== -1) {
+                if(confirm(`Confirmar devolução do veículo ${vehicles[index].modelo} (${vehicles[index].placa})?`)) {
+                    vehicles[index].status = 'Disponível';
+                    vehicles[index].colaborador = '';
+                    vehicles[index].cpf = '';
+                    vehicles[index].setor = '';
+                    saveData();
+                }
+            }
+        }
+
+        // Maintenance & Fuel Forms
+        function handleSaveMaint(event) {
+            event.preventDefault();
+            const veiculoId = document.getElementById('maint-car-select').value;
+            const data = document.getElementById('maint-data').value;
+            const tipo = document.getElementById('maint-tipo').value;
+            const kmServico = Number(document.getElementById('maint-km').value);
+            const custo = Number(document.getElementById('maint-custo').value);
+            const oficina = document.getElementById('maint-oficina').value;
+            const obs = document.getElementById('maint-obs').value;
+
+            const newMaint = { id: 'm_' + Date.now(), veiculoId, data, tipo, kmServico, custo, oficina, obs };
+            maintenances.unshift(newMaint);
+
+            // Update car KM if higher
+            const carIndex = vehicles.findIndex(v => v.id === veiculoId);
+            if(carIndex !== -1 && kmServico > vehicles[carIndex].km) {
+                vehicles[carIndex].km = kmServico;
+            }
+
+            saveData();
+            closeModal('modal-add-maint');
+        }
+
+        function handleSaveFuel(event) {
+            event.preventDefault();
+            const veiculoId = document.getElementById('fuel-car-select').value;
+            const data = document.getElementById('fuel-data').value;
+            const kmMomento = Number(document.getElementById('fuel-km').value);
+            const litros = Number(document.getElementById('fuel-litros').value);
+            const valorTotal = Number(document.getElementById('fuel-valor').value);
+            const posto = document.getElementById('fuel-posto').value;
+
+            const newFuel = { id: 'f_' + Date.now(), veiculoId, data, kmMomento, litros, valorTotal, posto };
+            fuels.unshift(newFuel);
+
+            // Update car KM if higher
+            const carIndex = vehicles.findIndex(v => v.id === veiculoId);
+            if(carIndex !== -1 && kmMomento > vehicles[carIndex].km) {
+                vehicles[carIndex].km = kmMomento;
+            }
+
+            saveData();
+            closeModal('modal-add-fuel');
+        }
+
+        // CPF Mask helper
+        function maskCPF(value) {
+            return value
+                .replace(/\D/g, '')
+                .replace(/(\d{3})(\d)/, '$1.$2')
+                .replace(/(\d{3})(\d)/, '$1.$2')
+                .replace(/(\d{3})(\d{1,2})$/, '$1-$2');
+        }
+
+        // Export to CSV
+        function exportToCSV() {
+            let csvContent = "data:text/csv;charset=utf-8,Placa;Modelo;Marca;Ano;Combustivel;Status;Colaborador;Setor;KMAtual;ProximaRevisao\n";
+            vehicles.forEach(v => {
+                csvContent += `"${v.placa}","${v.modelo}","${v.marca}",${v.ano},"${v.combustivel}","${v.status}","${v.colaborador || ''}","${v.setor || ''}",${v.km},${v.proximaRevisao}\n`;
+            });
+
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", "frota_dorivali.csv");
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        // Charts Initialization & Update
+        function initCharts() {
+            const ctxStatus = document.getElementById('chart-status').getContext('2d');
+            chartsInstance.status = new Chart(ctxStatus, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Disponível', 'Em Uso', 'Em Manutenção'],
+                    datasets: [{
+                        data: [0, 0, 0],
+                        backgroundColor: ['#10b981', '#6366f1', '#f59e0b'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'bottom' } }
+                }
+            });
+
+            const ctxKm = document.getElementById('chart-km').getContext('2d');
+            chartsInstance.km = new Chart(ctxKm, {
+                type: 'bar',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Quilometragem Atual (km)',
+                        data: [],
+                        backgroundColor: '#3b82f6',
+                        borderRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: { y: { beginAtZero: true } },
+                    plugins: { legend: { display: false } }
+                }
+            });
+        }
+
+        function updateCharts() {
+            if(!chartsInstance.status || !chartsInstance.km) return;
+
+            const disp = vehicles.filter(v => v.status === 'Disponível').length;
+            const uso = vehicles.filter(v => v.status === 'Em Uso').length;
+            const man = vehicles.filter(v => v.status === 'Em Manutenção').length;
+
+            chartsInstance.status.data.datasets[0].data = [disp, uso, man];
+            chartsInstance.status.update();
+
+            chartsInstance.km.data.labels = vehicles.map(v => v.placa);
+            chartsInstance.km.data.datasets[0].data = vehicles.map(v => v.km);
+            chartsInstance.km.update();
+        }
+    </script>
+</body>
+</html>
